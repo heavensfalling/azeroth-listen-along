@@ -1,6 +1,7 @@
 ## Interface: 11200
 ## Title: Azeroth Listen Along
-## Notes: Share a Spotify Jam by character name.
-## Version: 1.3.0
+## Notes: Share a Spotify Jam or tune into a live station by character name.
+## Version: 1.4.0-beta2
 ## SavedVariables: OctoRadioSettings
 AzerothListenAlong.lua
+Radio.lua

@@ -381,6 +381,7 @@ for i = 1, 4 do
     rows[i] = row
 end
 
+local radioButton = button("Live radio", 105, 246, -134, function() SlashCmdList.AZLIVE("") end)
 local lastSession
 refresh = function()
     if not frame:IsShown() then return end
@@ -427,8 +428,10 @@ refresh = function()
         endButton:Hide()
     end
     if hosting then
+        radioButton:Hide()
         shareButton:Show()
     else
+        radioButton:Show()
         shareButton:Hide()
         shareField:ClearFocus()
         shareField:Hide()
@@ -477,7 +480,7 @@ local function introStep(title, description, y, height)
     details:SetJustifyV("TOP")
 end
 introStep("What this addon does",
-    "It sends your Spotify Jam link to friends in WoW. Spotify creates the Jam and plays the music on each player's device.",
+    "Use /aradio for live HTTP radio inside WoW. For Spotify Jam, follow the steps below. Spotify plays the music on your device.",
     -55, 33)
 introStep("1. Get your Jam link in Spotify",
     "Desktop: Right-click a song or playlist, choose Start a Jam, then Invite > Share link. Copy that invite.\nMobile: Open the device picker, tap Start a Jam, then Invite > Share link. Send the link to your PC if needed.",
@@ -581,7 +584,7 @@ SlashCmdList["OCTORADIO"] = function(input)
     elseif command == "volume" or command == "mute" then
         say("Use Spotify or your system volume controls.")
     elseif command == "debug" then
-        say(string.format("1.3.0 | addon chat %s | scope %s | mode %s | sent %d | updates received %d",
+        say(string.format("1.4.0-beta2 | addon chat %s | scope %s | mode %s | sent %d | updates received %d",
             type(SendAddonMessage), channel or "none", hosting and "host" or following and "follow" or "idle",
             sent, received))
     else

@@ -1,37 +1,37 @@
-# Azeroth Listen Along 1.3.0
+# Azeroth Listen Along
 
-Azeroth Listen Along lets any player with the addon host an official Spotify Jam and lets others join by character name without forming a party. Playback takes place in each participant’s Spotify client. The addon requires no companion, API credentials, server, or custom DLL.
+Play live radio inside OctoWoW. Anyone with the addon can host or tune in by character name, even outside a party.
 
 ## Install
 
-1. Download `AzerothListenAlong.zip` from the GitHub release. Close WoW and extract the archive. Place the entire `AzerothListenAlong` folder in the active client’s `Interface/AddOns` directory.
-2. Verify that `Interface/AddOns/AzerothListenAlong/AzerothListenAlong.toc` exists. Start WoW and enable Azeroth Listen Along for the character if needed.
-3. Hosts and listeners should both install the latest version. Hosting and joining a Jam remotely require Spotify Premium.
+- **Only listening?** Download the [addon ZIP](downloads/AzerothListenAlong-1.4.0-beta2.zip?raw=1).
+- **Hosting or playing Spotify locally?** Download the [Windows companion ZIP](downloads/AzerothRadio-1.4.0-beta2.zip?raw=1). It includes the addon and the Windows companion.
+- Extract the ZIP and copy the `AzerothListenAlong` folder into `Interface/AddOns`. Reload WoW with `/reload`, or start the game if it is closed.
 
-## First launch
+## If you want to stream to friends
 
-The addon shows a welcome screen on the first load with this guide. Click **Open addon** to continue. Type `/oradio help` at any time to see the guide again.
+1. Open `AzerothRadio.exe`. Paste a direct HTTP MP3 stream URL you have permission to share, then click **Use live stream** and **Copy command**. You can also enter `/aradio host http://host:port/radio.mp3` directly in WoW.
+2. Paste the command in chat and tell your friends your character name. Use an address your friends can reach. Anyone who can whisper your character can ask the addon for the station address.
+3. Type `/aradio stop` to stop sharing the station address. If you run the stream yourself, stop it at the source to disconnect current listeners.
 
-## Listen together
+## If you only want to listen
 
-- **Get a Jam invite.** In Spotify desktop, right-click a song or playlist and choose **Start a Jam → Invite → Share link**. On mobile, open the device picker and choose **Start a Jam → Invite → Share link**. Copy the invitation link rather than the link to the song or playlist.
-- **Host in WoW.** Type `/oradio`, paste the invite, and click **Host**. Click **Share invite** and press Ctrl+C to copy your `/oradio join CharacterName` command, then send it to your friends. The command asks your addon to return the current Spotify invite. The addon also lists your Jam in your party or raid if you are in one.
-- **Listener** — Type `/oradio join HostName` or pick a host from **Party and raid Jams**. Click **Select link**, press Ctrl+C, and open the link in your browser. Open it in Spotify, choose remote listening, and join. A player who just joined the group may wait up to about 25 seconds for an announcement.
-- **Playback** — Spotify handles the shared queue, timing, playback controls, and remote audio. Use Spotify or Windows for your own device volume and mute.
-- **Finish** — **Leave board** or **Stop hosting** closes your Azeroth Listen Along participation. Leave or end the actual Jam separately in Spotify.
+1. Type `/aradio join CharacterName` in WoW while the host is online.
+2. Check the station address, then type `/aradio play` within 45 seconds. Audio plays through WoW. The station can see your IP address.
+3. Type `/aradio leave` when you’re done. You only need the addon.
 
-[Spotify’s Jam instructions](https://support.spotify.com/us/article/jam/)
+## Spotify on your own PC
+
+On Windows 11 x64, start Spotify desktop and play a song. Open `AzerothRadio.exe`, click **Capture Spotify live on this PC**, then type `/aradio local` in WoW. Use `/aradio leave` in WoW and **Stop** in the companion when done. This capture is local to your PC. The in-game test measured about 3.2 seconds of delay.
 
 ## Commands
 
 | Command | Action |
 | --- | --- |
-| `/oradio` | Toggle the movable window. |
-| `/oradio help` | Reopen the welcome screen. |
-| `/oradio show`, `/oradio hide` | Show or hide the window. |
-| `/oradio host [invite]` | Publish an invite from the command or the window. |
-| `/oradio join PlayerName` | Request a Jam from an online host by character name. |
-| `/oradio leave` | Clear your Azeroth Listen Along listener presence. |
-| `/oradio stop` | Withdraw your listed invite. |
-| `/oradio volume 50`, `/oradio mute` | Directs you to Spotify or Windows volume controls. |
-| `/oradio debug` | Print version, addon-chat availability, scope, mode, and message counters. |
+| `/aradio host URL` | Share a direct HTTP audio feed. |
+| `/aradio join CharacterName` | Request a station. |
+| `/aradio play` | Play the offered station. |
+| `/aradio local` | Play your companion’s local Spotify stream. |
+| `/aradio leave` | Stop listening and restore the previous music setting. |
+| `/aradio stop` | Stop sharing your station. |
+| `/oradio help` | Open the separate Spotify Jam guide. |
