@@ -1,4 +1,4 @@
-# Azeroth Listen Along 1.1.0
+# Azeroth Listen Along 1.2.0
 
 Azeroth Listen Along lets any player with the addon host an official Spotify Jam and lets others join by character name without forming a party. Playback takes place in each participant’s Spotify client. The addon requires no companion, API credentials, server, or custom DLL.
 
@@ -6,7 +6,11 @@ Azeroth Listen Along lets any player with the addon host an official Spotify Jam
 
 1. Download `AzerothListenAlong.zip` from the GitHub release. Close WoW and extract the archive. Place the entire `AzerothListenAlong` folder in the active client’s `Interface/AddOns` directory.
 2. Verify that `Interface/AddOns/AzerothListenAlong/AzerothListenAlong.toc` exists. Start WoW and enable Azeroth Listen Along for the character if needed.
-3. Hosts and listeners should both install version 1.1.0 or later. Hosting and joining a Jam remotely require Spotify Premium.
+3. Hosts and listeners should both install the latest version. Hosting and joining a Jam remotely require Spotify Premium.
+
+## First launch
+
+The addon shows a welcome screen when it loads for the first time. Click **Open addon** to continue. Type `/oradio help` at any time to see the guide again.
 
 ## Listen together
 
@@ -22,6 +26,7 @@ Azeroth Listen Along lets any player with the addon host an official Spotify Jam
 | Command | Action |
 | --- | --- |
 | `/oradio` | Toggle the movable window. |
+| `/oradio help` | Reopen the welcome screen. |
 | `/oradio show`, `/oradio hide` | Show or hide the window. |
 | `/oradio host [invite]` | Publish an invite from the command or the window. |
 | `/oradio join PlayerName` | Request a Jam from an online host by character name. |
@@ -56,6 +61,6 @@ Spotify’s developer terms restrict games, synchronization with visual media, a
 
 Run the simulated session test from the repository root with `lua5.1 sessions.lua`.
 
-Passed in a mocked WoW session running under Lua 5.1. Tests covered party and raid flows, independent solo hosts, join by name, rejecting a reply from the wrong character, switching between hosts, stopping, and canceling or timing out a request. Live OctoWoW whispers, UI rendering, and Spotify playback still need a live check.
+Passed in a mocked WoW session running under Lua 5.1. The welcome screen opens once, remembers dismissal, and can be reopened through Help. Tests covered party and raid flows, independent solo hosts, join by name, rejecting a reply from the wrong character, switching between hosts, stopping, and canceling or timing out a request. Live OctoWoW whispers, UI rendering, and Spotify playback still need a live check.
 
 For a live check, keep two characters out of parties. One hosts a Jam, and the other runs `/oradio join HostName`. Verify that the invite appears and opens the correct Jam in Spotify. Reverse roles to check that both players can host.

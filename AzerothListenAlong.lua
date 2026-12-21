@@ -271,12 +271,13 @@ frame:SetWidth(390)
 frame:SetHeight(310)
 frame:SetPoint("CENTER", UIParent, "CENTER", 0, 70)
 frame:SetFrameStrata("DIALOG")
-frame:SetBackdrop({
+local backdrop = {
     bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
     edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
     tile = true, tileSize = 32, edgeSize = 32,
     insets = { left = 10, right = 10, top = 10, bottom = 10 }
-})
+}
+frame:SetBackdrop(backdrop)
 frame:SetMovable(true)
 frame:SetClampedToScreen(true)
 
@@ -292,7 +293,8 @@ grip:SetScript("OnDragStop", function()
     local x, y = frame:GetCenter()
     local centerX, centerY = UIParent:GetCenter()
     if x and y and centerX and centerY then
-        OctoRadioSettings = { x = x - centerX, y = y - centerY }
+        OctoRadioSettings.x = x - centerX
+        OctoRadioSettings.y = y - centerY
     end
 end)
 
@@ -329,11 +331,12 @@ field:SetScript("OnEnterPressed", function()
     field:ClearFocus()
 end)
 
-local function button(text, width, x, y, onClick)
-    local control = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+local function button(text, width, x, y, onClick, parent, name)
+    parent = parent or frame
+    local control = CreateFrame("Button", name, parent, "UIPanelButtonTemplate")
     control:SetWidth(width)
     control:SetHeight(22)
-    control:SetPoint("TOPLEFT", frame, "TOPLEFT", x, y)
+    control:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     control:SetText(text)
     control:SetScript("OnClick", onClick)
     return control
@@ -430,6 +433,37 @@ end
 frame:SetScript("OnShow", function() refresh() end)
 frame:Hide()
 
+local intro = CreateFrame("Frame", "AzerothListenAlongIntro", UIParent)
+intro:SetWidth(390)
+intro:SetHeight(248)
+intro:SetPoint("CENTER", UIParent, "CENTER", 0, 70)
+intro:SetFrameStrata("FULLSCREEN_DIALOG")
+intro:SetBackdrop(backdrop)
+intro:EnableMouse(true)
+intro:Hide()
+table.insert(UISpecialFrames, "AzerothListenAlongIntro")
+
+label(intro, "Welcome to Azeroth Listen Along", "GameFontNormalLarge", 25, -24)
+local function introStep(title, description, y)
+    label(intro, title, "GameFontNormal", 25, y)
+    local details = label(intro, description, "GameFontHighlightSmall", 25, y - 17)
+    details:SetWidth(340)
+    details:SetHeight(32)
+    details:SetJustifyV("TOP")
+end
+introStep("Host a Jam", "In Spotify, start a Jam and copy its invite link. Paste it into the addon and click Host.", -58)
+introStep("Join by character name", "Type /oradio join PlayerName. Copy the invite from the addon and open it to join remotely in Spotify.", -108)
+introStep("Listen on your own device", "You can join without a WoW party. Both players need the addon, and remote Spotify listening requires Premium.", -158)
+
+intro:SetScript("OnHide", function()
+    if type(OctoRadioSettings) ~= "table" then OctoRadioSettings = {} end
+    OctoRadioSettings.introSeen = true
+end)
+button("Open addon", 104, 143, -208, function()
+    intro:Hide()
+    frame:Show()
+end, intro, "AzerothListenAlongIntroContinue")
+
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_LOGOUT")
 events:RegisterEvent("PARTY_MEMBERS_CHANGED")
@@ -443,12 +477,13 @@ events:SetScript("OnEvent", function()
         onWhisper(arg1, arg2)
     elseif event == "PLAYER_LOGIN" then
         player = string.lower(UnitName("player"))
-        if type(OctoRadioSettings) == "table" and type(OctoRadioSettings.x) == "number"
-            and type(OctoRadioSettings.y) == "number" then
+        if type(OctoRadioSettings) ~= "table" then OctoRadioSettings = {} end
+        if type(OctoRadioSettings.x) == "number" and type(OctoRadioSettings.y) == "number" then
             frame:ClearAllPoints()
             frame:SetPoint("CENTER", UIParent, "CENTER", OctoRadioSettings.x, OctoRadioSettings.y)
         end
         updateRoster()
+        if not OctoRadioSettings.introSeen then intro:Show() end
     elseif event == "PLAYER_LOGOUT" then
         stop()
         leave()
@@ -498,6 +533,7 @@ SlashCmdList["OCTORADIO"] = function(input)
     command = string.lower(command)
     if command == "" then
         if frame:IsShown() then frame:Hide() else frame:Show() end
+    elseif command == "help" then intro:Show()
     elseif command == "show" then frame:Show()
     elseif command == "hide" then frame:Hide()
     elseif command == "host" then
@@ -511,10 +547,10 @@ SlashCmdList["OCTORADIO"] = function(input)
     elseif command == "volume" or command == "mute" then
         say("Use Spotify or your system volume controls.")
     elseif command == "debug" then
-        say(string.format("1.1.0 | addon chat %s | scope %s | mode %s | sent %d | updates received %d",
+        say(string.format("1.2.0 | addon chat %s | scope %s | mode %s | sent %d | updates received %d",
             type(SendAddonMessage), channel or "none", hosting and "host" or following and "follow" or "idle",
             sent, received))
     else
-        say("/oradio [show, hide, host [invite], join PlayerName, leave, stop, volume, debug]")
+        say("/oradio [show, hide, help, host [invite], join PlayerName, leave, stop, volume, debug]")
     end
 end

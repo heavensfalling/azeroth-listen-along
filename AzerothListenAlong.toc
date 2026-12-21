@@ -1,6 +1,6 @@
 ## Interface: 11200
 ## Title: Azeroth Listen Along
 ## Notes: Share a Spotify Jam by character name.
-## Version: 1.1.0
+## Version: 1.2.0
 ## SavedVariables: OctoRadioSettings
 AzerothListenAlong.lua

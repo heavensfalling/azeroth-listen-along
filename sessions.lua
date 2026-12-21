@@ -2,9 +2,9 @@
 local now = 100
 local group = 2
 local clients, queue = {}, {}
-local function client(name, other)
+local function client(name, other, settings)
     local env = setmetatable({SlashCmdList = {}, UISpecialFrames = {}, UIParent = {},
-        GameFontHighlightSmall = {}}, {__index = _G})
+        GameFontHighlightSmall = {}, OctoRadioSettings = settings}, {__index = _G})
     local eventFrame, messages = nil, {}
     env.DEFAULT_CHAT_FRAME = {AddMessage = function(_, message) table.insert(messages, message) end}
     local function frame(kind, id)
@@ -19,7 +19,11 @@ local function client(name, other)
             self.shown = true
             if self.scripts.OnShow then self.scripts.OnShow() end
         end
-        function f:Hide() self.shown = false end
+        function f:Hide()
+            if not self.shown then return end
+            self.shown = false
+            if self.scripts.OnHide then self.scripts.OnHide() end
+        end
         function f:IsShown() return self.shown end
         if id then env[id] = f end
         return setmetatable(f, {__index = function() return function() end end})
@@ -45,12 +49,14 @@ local function client(name, other)
     end
     local chunk = assert(loadfile("AzerothListenAlong.lua"))
     setfenv(chunk, env)()
-    local c = {name = name, field = env.OctoRadioInvite, window = env.OctoRadioWindow}
+    local c = {name = name, field = env.OctoRadioInvite, window = env.OctoRadioWindow, intro = env.AzerothListenAlongIntro}
     c.fire = function(event, a, b, d, e)
         env.event, env.arg1, env.arg2, env.arg3, env.arg4 = event, a, b, d, e
         eventFrame.scripts.OnEvent()
     end
     c.command = env.SlashCmdList.OCTORADIO
+    c.settings = function() return env.OctoRadioSettings end
+    c.continue = env.AzerothListenAlongIntroContinue.scripts.OnClick
     c.tick = function() eventFrame.scripts.OnUpdate() end
     c.status = function() c.command("debug"); return messages[table.getn(messages)] end
     c.fire("PLAYER_LOGIN")
@@ -72,6 +78,12 @@ end
 
 local host = client("Host", "Guest")
 local guest = client("Guest", "Host")
+assert(host.intro:IsShown() and not host.settings().introSeen)
+host.continue()
+assert(host.settings().introSeen and not host.intro:IsShown() and host.window:IsShown())
+assert(guest.intro:IsShown())
+guest.intro:Hide()
+assert(guest.settings().introSeen)
 local invite = "https://spotify.link/Example123"
 local replacement = "https://open.spotify.com/socialsession/Example?si=abc&source=share"
 host.command("host https://spotify.link.evil/Example123")
@@ -134,7 +146,13 @@ group = 0
 now = 220
 host.fire("RAID_ROSTER_UPDATE")
 guest.fire("RAID_ROSTER_UPDATE")
-local other = client("Other", "Guest")
+local other = client("Other", "Guest", {x = 30, y = 45, introSeen = true})
+assert(not other.intro:IsShown())
+other.command("help")
+assert(other.intro:IsShown())
+other.continue()
+assert(not other.intro:IsShown() and other.window:IsShown())
+assert(other.settings().introSeen and other.settings().x == 30 and other.settings().y == 45)
 host.command("host " .. invite)
 other.command("host " .. replacement)
 assert(table.getn(queue) == 0)
@@ -170,4 +188,4 @@ guest.command("join Host")
 guest.command("leave")
 flush()
 assert(guest.field:GetText() == "")
-print("PASS: group flows, two independent solo hosts, join by name, reject wrong sender, switch host, stop, timeout and cancel")
+print("PASS: onboarding, saved state, help, group flows, two independent solo hosts, join by name, reject wrong sender, switch host, stop, timeout and cancel")
