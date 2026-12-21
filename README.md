@@ -1,4 +1,4 @@
-# Azeroth Listen Along 1.2.0
+# Azeroth Listen Along 1.3.0
 
 Azeroth Listen Along lets any player with the addon host an official Spotify Jam and lets others join by character name without forming a party. Playback takes place in each participant’s Spotify client. The addon requires no companion, API credentials, server, or custom DLL.
 
@@ -10,11 +10,12 @@ Azeroth Listen Along lets any player with the addon host an official Spotify Jam
 
 ## First launch
 
-The addon shows a welcome screen when it loads for the first time. Click **Open addon** to continue. Type `/oradio help` at any time to see the guide again.
+The addon shows a welcome screen on the first load with this guide. Click **Open addon** to continue. Type `/oradio help` at any time to see the guide again.
 
 ## Listen together
 
-- **Host** — Start a Jam in Spotify and use **Invite → Share link**. In WoW type `/oradio`, paste the invite, and click **Host**. You can also use `/oradio host <invite>`. Anyone who can whisper your character can ask the addon for your invite while you host. The invite is also listed automatically in your current party or raid. Only host a Jam you’re comfortable sharing.
+- **Get a Jam invite.** In Spotify desktop, right-click a song or playlist and choose **Start a Jam → Invite → Share link**. On mobile, open the device picker and choose **Start a Jam → Invite → Share link**. Copy the invitation link rather than the link to the song or playlist.
+- **Host in WoW.** Type `/oradio`, paste the invite, and click **Host**. Click **Share invite** and press Ctrl+C to copy your `/oradio join CharacterName` command, then send it to your friends. The command asks your addon to return the current Spotify invite. The addon also lists your Jam in your party or raid if you are in one.
 - **Listener** — Type `/oradio join HostName` or pick a host from **Party and raid Jams**. Click **Select link**, press Ctrl+C, and open the link in your browser. Open it in Spotify, choose remote listening, and join. A player who just joined the group may wait up to about 25 seconds for an announcement.
 - **Playback** — Spotify handles the shared queue, timing, playback controls, and remote audio. Use Spotify or Windows for your own device volume and mute.
 - **Finish** — **Leave board** or **Stop hosting** closes your Azeroth Listen Along participation. Leave or end the actual Jam separately in Spotify.
@@ -61,6 +62,6 @@ Spotify’s developer terms restrict games, synchronization with visual media, a
 
 Run the simulated session test from the repository root with `lua5.1 sessions.lua`.
 
-Passed in a mocked WoW session running under Lua 5.1. The welcome screen opens once, remembers dismissal, and can be reopened through Help. Tests covered party and raid flows, independent solo hosts, join by name, rejecting a reply from the wrong character, switching between hosts, stopping, and canceling or timing out a request. Live OctoWoW whispers, UI rendering, and Spotify playback still need a live check.
+Passed in a mocked WoW session running under Lua 5.1. The welcome screen opens once, remembers dismissal, and can be reopened through Help. Tests also cover generating the host’s share command without sending a message. Tests covered party and raid flows, independent solo hosts, join by name, rejecting a reply from the wrong character, switching between hosts, stopping, and canceling or timing out a request. Live OctoWoW whispers, UI rendering, and Spotify playback still need a live check.
 
 For a live check, keep two characters out of parties. One hosts a Jam, and the other runs `/oradio join HostName`. Verify that the invite appears and opens the correct Jam in Spotify. Reverse roles to check that both players can host.

@@ -55,6 +55,8 @@ local function client(name, other, settings)
         eventFrame.scripts.OnEvent()
     end
     c.command = env.SlashCmdList.OCTORADIO
+    c.shareField = env.AzerothListenAlongShareText
+    c.shareButton = env.AzerothListenAlongShareButton
     c.settings = function() return env.OctoRadioSettings end
     c.continue = env.AzerothListenAlongIntroContinue.scripts.OnClick
     c.tick = function() eventFrame.scripts.OnUpdate() end
@@ -78,17 +80,21 @@ end
 
 local host = client("Host", "Guest")
 local guest = client("Guest", "Host")
-assert(host.intro:IsShown() and not host.settings().introSeen)
+assert(host.intro:IsShown() and not host.settings().introVersion)
 host.continue()
-assert(host.settings().introSeen and not host.intro:IsShown() and host.window:IsShown())
+assert(host.settings().introVersion == 2 and not host.intro:IsShown() and host.window:IsShown())
 assert(guest.intro:IsShown())
 guest.intro:Hide()
-assert(guest.settings().introSeen)
+assert(guest.settings().introVersion == 2)
 local invite = "https://spotify.link/Example123"
 local replacement = "https://open.spotify.com/socialsession/Example?si=abc&source=share"
 host.command("host https://spotify.link.evil/Example123")
 assert(table.getn(queue) == 0)
 host.command("host " .. invite)
+assert(table.getn(queue) == 1)
+assert(host.shareButton:IsShown())
+host.shareButton.scripts.OnClick()
+assert(host.shareField:IsShown() and host.shareField:GetText() == "/oradio join Host")
 assert(table.getn(queue) == 1)
 flush()
 guest.command("join hOsT")
@@ -140,19 +146,24 @@ guest.command("join Host")
 assert(guest.field:GetText() == replacement)
 flush()
 host.command("stop")
+assert(not host.shareButton:IsShown() and not host.shareField:IsShown())
 flush()
 assert(guest.field:GetText() == "")
 group = 0
 now = 220
 host.fire("RAID_ROSTER_UPDATE")
 guest.fire("RAID_ROSTER_UPDATE")
-local other = client("Other", "Guest", {x = 30, y = 45, introSeen = true})
+local returning = client("Returning", "Guest", {introSeen = true})
+assert(returning.intro:IsShown())
+returning.continue()
+assert(returning.settings().introVersion == 2)
+local other = client("Other", "Guest", {x = 30, y = 45, introVersion = 2})
 assert(not other.intro:IsShown())
 other.command("help")
 assert(other.intro:IsShown())
 other.continue()
 assert(not other.intro:IsShown() and other.window:IsShown())
-assert(other.settings().introSeen and other.settings().x == 30 and other.settings().y == 45)
+assert(other.settings().introVersion == 2 and other.settings().x == 30 and other.settings().y == 45)
 host.command("host " .. invite)
 other.command("host " .. replacement)
 assert(table.getn(queue) == 0)
@@ -188,4 +199,4 @@ guest.command("join Host")
 guest.command("leave")
 flush()
 assert(guest.field:GetText() == "")
-print("PASS: onboarding, saved state, help, group flows, two independent solo hosts, join by name, reject wrong sender, switch host, stop, timeout and cancel")
+print("PASS: onboarding, saved state, help, share command, group flows, two independent solo hosts, join by name, reject wrong sender, switch host, stop, timeout and cancel")

@@ -176,7 +176,7 @@ local function host(value)
     serial = serial + 1
     hosting = { id = string.format("%d%04d", time(), serial), link = link }
     lastSend = GetTime() + 2
-    note = "Anyone who can whisper you can join by character name."
+    note = "Click Share invite to select the join command for your friends."
     nextHost = 0
     announce()
     frame:Show()
@@ -268,7 +268,7 @@ local function onWhisper(message, sender)
 end
 
 frame:SetWidth(390)
-frame:SetHeight(310)
+frame:SetHeight(338)
 frame:SetPoint("CENTER", UIParent, "CENTER", 0, 70)
 frame:SetFrameStrata("DIALOG")
 local backdrop = {
@@ -354,12 +354,30 @@ local endButton = button("Leave", 104, 135, -134, function()
     field:SetText("")
     refresh()
 end)
-label(frame, "Party and raid Jams", "GameFontNormal", 25, -172)
+local shareField = CreateFrame("EditBox", "AzerothListenAlongShareText", frame, "InputBoxTemplate")
+shareField:SetPoint("TOPLEFT", frame, "TOPLEFT", 32, -163)
+shareField:SetWidth(326)
+shareField:SetHeight(24)
+shareField:SetAutoFocus(false)
+shareField:SetFontObject(GameFontHighlightSmall)
+shareField:SetScript("OnEscapePressed", function() shareField:ClearFocus() end)
+shareField:Hide()
+
+local shareButton = button("Share invite", 110, 246, -134, function()
+    if not hosting then return end
+    shareField:SetText("/oradio join " .. UnitName("player"))
+    shareField:Show()
+    shareField:SetFocus()
+    shareField:HighlightText()
+    say("Press Ctrl+C, send the command to a friend, and ask them to run it in WoW.")
+end, frame, "AzerothListenAlongShareButton")
+
+label(frame, "Party and raid Jams", "GameFontNormal", 25, -200)
 local rows, page = {}, 1
-local more = button("More", 65, 299, -166, function() page = page + 1; refresh() end)
-local empty = label(frame, "No invites received yet.", "GameFontDisableSmall", 27, -201)
+local more = button("More", 65, 299, -194, function() page = page + 1; refresh() end)
+local empty = label(frame, "No invites received yet.", "GameFontDisableSmall", 27, -229)
 for i = 1, 4 do
-    local row = button("", 340, 25, -190 - (i - 1) * 24, function() join(this.hostName) end)
+    local row = button("", 340, 25, -218 - (i - 1) * 24, function() join(this.hostName) end)
     rows[i] = row
 end
 
@@ -408,6 +426,13 @@ refresh = function()
     else
         endButton:Hide()
     end
+    if hosting then
+        shareButton:Show()
+    else
+        shareButton:Hide()
+        shareField:ClearFocus()
+        shareField:Hide()
+    end
     local ordered = {}
     local now = GetTime()
     for key, session in pairs(sessions) do
@@ -434,8 +459,8 @@ frame:SetScript("OnShow", function() refresh() end)
 frame:Hide()
 
 local intro = CreateFrame("Frame", "AzerothListenAlongIntro", UIParent)
-intro:SetWidth(390)
-intro:SetHeight(248)
+intro:SetWidth(470)
+intro:SetHeight(398)
 intro:SetPoint("CENTER", UIParent, "CENTER", 0, 70)
 intro:SetFrameStrata("FULLSCREEN_DIALOG")
 intro:SetBackdrop(backdrop)
@@ -444,22 +469,31 @@ intro:Hide()
 table.insert(UISpecialFrames, "AzerothListenAlongIntro")
 
 label(intro, "Welcome to Azeroth Listen Along", "GameFontNormalLarge", 25, -24)
-local function introStep(title, description, y)
+local function introStep(title, description, y, height)
     label(intro, title, "GameFontNormal", 25, y)
-    local details = label(intro, description, "GameFontHighlightSmall", 25, y - 17)
-    details:SetWidth(340)
-    details:SetHeight(32)
+    local details = label(intro, description, "GameFontHighlightSmall", 25, y - 18)
+    details:SetWidth(420)
+    details:SetHeight(height)
     details:SetJustifyV("TOP")
 end
-introStep("Host a Jam", "In Spotify, start a Jam and copy its invite link. Paste it into the addon and click Host.", -58)
-introStep("Join by character name", "Type /oradio join PlayerName. Copy the invite from the addon and open it to join remotely in Spotify.", -108)
-introStep("Listen on your own device", "You can join without a WoW party. Both players need the addon, and remote Spotify listening requires Premium.", -158)
+introStep("What this addon does",
+    "It sends your Spotify Jam link to friends in WoW. Spotify creates the Jam and plays the music on each player's device.",
+    -55, 33)
+introStep("1. Get your Jam link in Spotify",
+    "Desktop: Right-click a song or playlist, choose Start a Jam, then Invite > Share link. Copy that invite.\nMobile: Open the device picker, tap Start a Jam, then Invite > Share link. Send the link to your PC if needed.",
+    -112, 62)
+introStep("2. Host in WoW and share your invite",
+    "Type /oradio, paste the Spotify link into the box, and click Host. Click Share invite, then press Ctrl+C. Send the copied /oradio join command to your friends. Keep WoW and the Jam open.",
+    -196, 46)
+introStep("3. Join from WoW",
+    "Run the host's command. Click Select link, press Ctrl+C, and paste the link into your browser. Open it in Spotify, choose remote listening, and click Join. Both players need the addon and Spotify Premium for remote listening. No WoW party is needed.",
+    -267, 66)
 
 intro:SetScript("OnHide", function()
     if type(OctoRadioSettings) ~= "table" then OctoRadioSettings = {} end
-    OctoRadioSettings.introSeen = true
+    OctoRadioSettings.introVersion = 2
 end)
-button("Open addon", 104, 143, -208, function()
+button("Open addon", 104, 183, -357, function()
     intro:Hide()
     frame:Show()
 end, intro, "AzerothListenAlongIntroContinue")
@@ -483,7 +517,7 @@ events:SetScript("OnEvent", function()
             frame:SetPoint("CENTER", UIParent, "CENTER", OctoRadioSettings.x, OctoRadioSettings.y)
         end
         updateRoster()
-        if not OctoRadioSettings.introSeen then intro:Show() end
+        if OctoRadioSettings.introVersion ~= 2 then intro:Show() end
     elseif event == "PLAYER_LOGOUT" then
         stop()
         leave()
@@ -547,7 +581,7 @@ SlashCmdList["OCTORADIO"] = function(input)
     elseif command == "volume" or command == "mute" then
         say("Use Spotify or your system volume controls.")
     elseif command == "debug" then
-        say(string.format("1.2.0 | addon chat %s | scope %s | mode %s | sent %d | updates received %d",
+        say(string.format("1.3.0 | addon chat %s | scope %s | mode %s | sent %d | updates received %d",
             type(SendAddonMessage), channel or "none", hosting and "host" or following and "follow" or "idle",
             sent, received))
     else
