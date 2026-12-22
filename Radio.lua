@@ -1,7 +1,7 @@
 local events = CreateFrame("Frame")
 local tag = "[ALA4] "
 local station, pending, listening, oldMusic, oldVolume
-local serial, nextQuery, nextReply = 0, 0, 0
+local serial, nextQuery = 0, 0
 local function say(text)
     DEFAULT_CHAT_FRAME:AddMessage("|cffffd26aLive radio|r " .. text)
 end
@@ -61,7 +61,7 @@ end
 
 local request, subscribers, active = nil, {}, nil
 local preview,previewCode
-local nextRead, nextWrite, refresh = 0, 0, 0
+local nextRead, nextWrite = 0, 0
 
 local function send(kind,id,code,name)
     SendChatMessage(tag..kind.." "..id..(code and " "..code or ""),"WHISPER",nil,name)
@@ -90,8 +90,8 @@ end
 local function trusted(name)
     if not GetNumFriends or not GetFriendInfo then return false end
     for i=1,GetNumFriends() do
-        local friend=GetFriendInfo(i)
-        if friend and string.lower(name)==string.lower(friend) then return true end
+        local friend,level,class,zone,online=GetFriendInfo(i)
+        if friend and string.lower(name)==string.lower(friend) then return true,online end
     end
     return false
 end
@@ -102,9 +102,10 @@ local function updateHost(now)
         local roster=request
         if preview then roster=roster.." 0" end
         for name,item in pairs(subscribers) do
-            if now>=item.expires or not trusted(name) then
+            local allowed,online=trusted(name)
+            if not allowed or not online or online==0 then
                 subscribers[name]=nil
-                send("Ended",item.id,nil,name)
+                if not allowed then send("Ended",item.id,nil,name) end
             else
                 roster=roster.." "..item.slot
             end
@@ -139,10 +140,9 @@ local function updateHost(now)
     end
     for name,item in pairs(subscribers) do
         local code=ticket(item.slot)
-        if code and (item.reply or item.sent~=code) and trusted(name) then
+        if code and item.sent~=code and trusted(name) then
             send("Station",item.id,code,name)
             item.sent=code
-            item.reply=false
         end
     end
 end
@@ -181,8 +181,6 @@ local function receive(msg,sender)
             nextWrite=0
         end
         previous.nextReply=now+5
-        previous.expires=now+180
-        previous.reply=true
         return
     end
     if kind=="Leave" and subscribers[sender] and subscribers[sender].id==id then
@@ -196,39 +194,44 @@ local function receive(msg,sender)
         active,pending=nil,nil
         off()
         say("Host stopped.")
-    elseif kind=="Station" and now<peer.expires then
+    elseif kind=="Station" and (peer==active or now<peer.expires) then
         local url=endpoint(code)
         if not url then return end
         active,pending=peer,nil
-        active.expires=now+210
-        refresh=now+75
+        active.expires=nil
         if url~=listening then play(url) end
     end
 end
 
-local original=ChatFrame_OnEvent
-if original then
+-- Filter only radio protocol messages. Install after other chat addons load.
+local function isRadioMessage(msg)
+    if type(msg)~="string" or string.sub(msg,1,string.len(tag))~=tag then return false end
+    local body=string.sub(msg,string.len(tag)+1)
+    return string.find(body,"^Request %d+$") or string.find(body,"^Leave %d+$")
+        or string.find(body,"^Ended %d+$") or string.find(body,"^Station %d+ [%d%.]+:%d+/%x+$")
+end
+
+local function installFilter()
+    local original=ChatFrame_OnEvent
+    if not original then return end
     ChatFrame_OnEvent=function(evt)
         local e=evt or event
-        if (e=="CHAT_MSG_WHISPER" or e=="CHAT_MSG_WHISPER_INFORM") and type(arg1)=="string"
-            and (string.find(arg1,"^%[ALA4%] Request %d+$") or string.find(arg1,"^%[ALA4%] Leave %d+$") or string.find(arg1,"^%[ALA4%] Ended %d+$") or string.find(arg1,"^%[ALA4%] Station %d+ [a-z0-9%.%-]+:%d+/%x+$")) then return end
+        if (e=="CHAT_MSG_WHISPER" or e=="CHAT_MSG_WHISPER_INFORM") and isRadioMessage(arg1) then return end
         return original(evt)
     end
 end
+events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("CHAT_MSG_WHISPER")
 events:RegisterEvent("PLAYER_LOGOUT")
 events:SetScript("OnEvent",function()
-    if event=="CHAT_MSG_WHISPER" then receive(arg1,arg2) else leave() end
+    if event=="PLAYER_LOGIN" then installFilter()
+    elseif event=="CHAT_MSG_WHISPER" then receive(arg1,arg2)
+    else leave() end
 end)
 events:SetScript("OnUpdate",function()
     local now=GetTime()
     if request then updateHost(now) end
     if pending and now>=pending.expires then leave() say("Host did not reply.") end
-    if active and now>=active.expires then leave() say("Lost the host.") end
-    if active and now>=refresh then
-        refresh=now+75
-        send("Request",active.id,nil,active.name)
-    end
 end)
 SLASH_AZLIVE1="/aradio"
 SLASH_AZLIVE2="/oradio"
