@@ -1,37 +1,34 @@
-# Azeroth Listen Along
+# Azeroth Listen Along 2.0.0
 
-Play live radio inside OctoWoW. Anyone with the addon can host or tune in by character name, even outside a party.
+Host or join a live radio session in OctoWoW by character name. Players can listen outside a party.
 
-## Install
+- [Listener download](https://github.com/heavensfalling/azeroth-listen-along/releases/download/v2.0.0/AzerothListenAlong-2.0.0.zip) includes the addon.
+- [Host download](https://github.com/heavensfalling/azeroth-listen-along/releases/download/v2.0.0/AzerothRadio-2.0.0.zip) includes the addon and Windows companion.
 
-- **Only listening?** Download the [addon ZIP](downloads/AzerothListenAlong-1.4.0-beta2.zip?raw=1).
-- **Hosting or playing Spotify locally?** Download the [Windows companion ZIP](downloads/AzerothRadio-1.4.0-beta2.zip?raw=1). It includes the addon and the Windows companion.
-- Extract the ZIP and copy the `AzerothListenAlong` folder into `Interface/AddOns`. Reload WoW with `/reload`, or start the game if it is closed.
+Extract the ZIP. Copy AzerothListenAlong into Interface/AddOns and restart OctoWoW. Both players need version 2.0.0. Click the horn on the minimap or type /aradio.
 
-## If you want to stream to friends
+## Host
 
-1. Open `AzerothRadio.exe`. Paste a direct HTTP MP3 stream URL you have permission to share, then click **Use live stream** and **Copy command**. You can also enter `/aradio host http://host:port/radio.mp3` directly in WoW.
-2. Paste the command in chat and tell your friends your character name. Use an address your friends can reach. Anyone who can whisper your character can ask the addon for the station address.
-3. Type `/aradio stop` to stop sharing the station address. If you run the stream yourself, stop it at the source to disconnect current listeners.
+1. Start OctoWoW through OctoLauncher with SuperWoW enabled. Play a song in Spotify desktop.
+2. Run AzerothRadio.exe from the extracted Windows package. Leave it open. It waits for the addon.
+3. Click Host in WoW. Once the chat shows Hosting, tell friends your character name.
+4. Click Leave to end the session. Stop in the companion also ends capture.
 
-## If you only want to listen
+Hosting requires Windows 11 x64, Windows OpenSSH Client and SuperWoW ImportFile and ExportFile. The companion finds the running WoW.exe and exchanges small status files with the addon in the game's Imports folder. It creates a separate SSH key under LocalAppData/AzerothRadio.
 
-1. Type `/aradio join CharacterName` in WoW while the host is online.
-2. Check the station address, then type `/aradio play` within 45 seconds. Audio plays through WoW. The station can see your IP address.
-3. Type `/aradio leave` when you’re done. You only need the addon.
+## Join
 
-## Spotify on your own PC
+Install the addon only. Click Join, type the online host's character name and press Enter. Use Volume and Leave to control playback. No party required.
 
-On Windows 11 x64, start Spotify desktop and play a song. Open `AzerothRadio.exe`, click **Capture Spotify live on this PC**, then type `/aradio local` in WoW. Use `/aradio leave` in WoW and **Stop** in the companion when done. This capture is local to your PC. The in-game test measured about 3.2 seconds of delay.
+Pinggy free tunnels expire after 60 minutes. The companion opens a new tunnel when the old one closes. The host addon sends the new address to connected listeners. Expect a short gap while WoW buffers the new stream. Keep the game and companion open.
+
+Upload bandwidth grows with each listener. Each connection carries around 160 kbit/s of audio plus network overhead.
+
+Anyone who can whisper the host can request the station. Pinggy relays the audio. The public address can reveal the host IP. Listeners use plain HTTP. Join trusted hosts and share audio you have permission to broadcast.
 
 ## Commands
 
-| Command | Action |
-| --- | --- |
-| `/aradio host URL` | Share a direct HTTP audio feed. |
-| `/aradio join CharacterName` | Request a station. |
-| `/aradio play` | Play the offered station. |
-| `/aradio local` | Play your companion’s local Spotify stream. |
-| `/aradio leave` | Stop listening and restore the previous music setting. |
-| `/aradio stop` | Stop sharing your station. |
-| `/oradio help` | Open the separate Spotify Jam guide. |
+- /aradio opens the controls.
+- /aradio host starts a session.
+- /aradio join Name connects by character name.
+- /aradio leave stops hosting or listening.
