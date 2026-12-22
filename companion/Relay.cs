@@ -33,7 +33,7 @@ sealed class Relay : IDisposable {
         lock (this) {
             if (stopped) return;
             tunnel = new Process();
-            tunnel.StartInfo = Command("ssh","-4 -v -F none -T -p 443 -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=pinggy_hosts -o IdentityAgent=none -o IdentitiesOnly=yes -i relaykey -o ConnectTimeout=10 -o ExitOnForwardFailure=yes -o ServerAliveInterval=20 -R0:127.0.0.1:" + port + " tcp@free.pinggy.io");
+            tunnel.StartInfo = Command("ssh","-4 -v -F none -T -p 443 -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=pinggy_hosts -o IdentityAgent=none -o IdentitiesOnly=yes -i relaykey -o ConnectTimeout=10 -o ExitOnForwardFailure=yes -o ServerAliveCountMax=2 -o ServerAliveInterval=15 -R0:127.0.0.1:" + port + " tcp@free.pinggy.io");
             tunnel.OutputDataReceived += Read;
             tunnel.ErrorDataReceived += Read;
             tunnel.EnableRaisingEvents = true;
@@ -61,7 +61,7 @@ sealed class Relay : IDisposable {
         lock (addressLock) {
             if (Address != null) return;
             System.Net.IPAddress ip;
-            if (peer.Success && System.Net.IPAddress.TryParse(peer.Groups[1].Value, out ip)
+            if (peer.Success && serverIPv4 == null && System.Net.IPAddress.TryParse(peer.Groups[1].Value, out ip)
                 && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
                 && !System.Net.IPAddress.IsLoopback(ip))
                 serverIPv4 = ip.ToString();

@@ -1,5 +1,5 @@
 local events = CreateFrame("Frame")
-local tag = "[ALA3] "
+local tag = "[ALA4] "
 local station, pending, listening, oldMusic, oldVolume
 local serial, nextQuery, nextReply = 0, 0, 0
 local function say(text)
@@ -60,6 +60,7 @@ local function endpoint(code)
 end
 
 local request, subscribers, active = nil, {}, nil
+local preview,previewCode
 local nextRead, nextWrite, refresh = 0, 0, 0
 
 local function send(kind,id,code,name)
@@ -67,7 +68,8 @@ local function send(kind,id,code,name)
 end
 
 local function leave()
-    if request then pcall(ExportFile,"ALA3Request","stop") end
+    preview,previewCode=nil,nil
+    if request then pcall(ExportFile,"ALA4Request","stop") end
     if active then send("Leave",active.id,nil,active.name) end
     if pending then send("Leave",pending.id,nil,pending.name) end
     for name,item in pairs(subscribers) do send("Ended",item.id,nil,name) end
@@ -96,24 +98,52 @@ end
 
 local function updateHost(now)
     if now>=nextWrite then
-        nextWrite=now+5
-        pcall(ExportFile,"ALA3Request",request)
+        nextWrite=now+4
+        local roster=request
+        if preview then roster=roster.." 0" end
+        for name,item in pairs(subscribers) do
+            if now>=item.expires or not trusted(name) then
+                subscribers[name]=nil
+                send("Ended",item.id,nil,name)
+            else
+                roster=roster.." "..item.slot
+            end
+        end
+        pcall(ExportFile,"ALA4Request",roster)
     end
     if now<nextRead then return end
     nextRead=now+1
-    local ok,data=pcall(ImportFile,"ALA3Station")
-    if not ok or type(data)~="string" then return end
-    local _,_,id,code=string.find(data,"^(%d+) (%S+)")
+    local ok,data=pcall(ImportFile,"ALA4Station")
+    if not ok or type(data)~="string" or string.len(data)>1024 then return end
+    local _,_,id,address=string.find(data,"^(%d+) (%S+)")
     if id~=request then return end
-    if code=="stopped" then leave() say("Companion stopped.") return end
-    if code=="waiting" then station=nil return end
-    if station==code or not endpoint(code) then return end
-    station=code
-    if listening and listening~=endpoint(code) then play(endpoint(code)) end
-    say("Hosting for friends as "..UnitName("player"))
+    if address=="stopped" then leave() say("Companion stopped.") return end
+    if address=="waiting" then station=nil return end
+    if not endpoint(address.."/"..string.rep("0",32)) then return end
+    if station~=address then
+        station=address
+        say("Hosting for friends as "..UnitName("player"))
+    end
+    local function ticket(slot)
+        local _,_,token=string.find(data," "..slot.."=(%x+)")
+        if not token then return end
+        local code=address.."/"..token
+        if endpoint(code) then return code end
+    end
+    if preview then
+        local code=ticket("0")
+        if code and previewCode~=code then
+            previewCode=code
+            play(endpoint(code))
+        end
+    end
     for name,item in pairs(subscribers) do
-        if now<item.expires and trusted(name) then send("Station",item.id,station,name)
-        else subscribers[name]=nil end
+        local code=ticket(item.slot)
+        if code and (item.reply or item.sent~=code) and trusted(name) then
+            send("Station",item.id,code,name)
+            item.sent=code
+            item.reply=false
+        end
     end
 end
 
@@ -121,7 +151,7 @@ local function join(name)
     if not string.find(name,"^%a+$") or string.len(name)>24 then say("Enter a character name.") return end
     if GetTime()<nextQuery then return end
     if string.lower(name)==string.lower(UnitName("player")) then
-        if station then play(endpoint(station)) end
+        if station then preview=true nextWrite=0 end
         return
     end
     leave()
@@ -141,12 +171,23 @@ local function receive(msg,sender)
         if not trusted(sender) then return end
         local previous=subscribers[sender]
         if previous and now<previous.nextReply then return end
-        subscribers[sender]={id=id,expires=now+200,nextReply=now+2}
-        if station then send("Station",id,station,sender) end
+        if not previous or previous.id~=id then
+            local count=0
+            for _ in pairs(subscribers) do count=count+1 end
+            if not previous and count>=15 then return end
+            serial=serial+1
+            previous={id=id,slot=tostring(serial)}
+            subscribers[sender]=previous
+            nextWrite=0
+        end
+        previous.nextReply=now+5
+        previous.expires=now+180
+        previous.reply=true
         return
     end
     if kind=="Leave" and subscribers[sender] and subscribers[sender].id==id then
         subscribers[sender]=nil
+        nextWrite=0
         return
     end
     local peer=pending or active
@@ -170,7 +211,7 @@ if original then
     ChatFrame_OnEvent=function(evt)
         local e=evt or event
         if (e=="CHAT_MSG_WHISPER" or e=="CHAT_MSG_WHISPER_INFORM") and type(arg1)=="string"
-            and (string.find(arg1,"^%[ALA3%] Request %d+$") or string.find(arg1,"^%[ALA3%] Leave %d+$") or string.find(arg1,"^%[ALA3%] Ended %d+$") or string.find(arg1,"^%[ALA3%] Station %d+ [a-z0-9%.%-]+:%d+/%x+$")) then return end
+            and (string.find(arg1,"^%[ALA4%] Request %d+$") or string.find(arg1,"^%[ALA4%] Leave %d+$") or string.find(arg1,"^%[ALA4%] Ended %d+$") or string.find(arg1,"^%[ALA4%] Station %d+ [a-z0-9%.%-]+:%d+/%x+$")) then return end
         return original(evt)
     end
 end
