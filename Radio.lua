@@ -1,5 +1,5 @@
 local events = CreateFrame("Frame")
-local tag = "[ALA2] "
+local tag = "[ALA3] "
 local station, pending, listening, oldMusic, oldVolume
 local serial, nextQuery, nextReply = 0, 0, 0
 local function say(text)
@@ -42,9 +42,20 @@ local function play(url)
 end
 
 local function endpoint(code)
-    local _,_,domain,port,key = string.find(code, "^([a-z0-9%-]+%.run%.pinggy%-free%.link):(%d+)/(%x+)$")
-    if not domain or string.len(key) ~= 32 or string.len(code)>128 then return end
-    if tonumber(port)<1 or tonumber(port)>65535 then return end
+    if type(code) ~= "string" or string.len(code)>54 then return end
+    local _,_,a,b,c,d,port,key=string.find(code,"^(%d+)%.(%d+)%.(%d+)%.(%d+):(%d+)/(%x+)$")
+    if not a or string.len(key)~=32 then return end
+    local function octet(value)
+        return tonumber(value)<=255 and tostring(tonumber(value))==value
+    end
+    if not octet(a) or not octet(b) or not octet(c) or not octet(d) then return end
+    a,b,c=tonumber(a),tonumber(b),tonumber(c)
+    if a==0 or a==10 or a==127 or a>=224
+        or (a==100 and b>=64 and b<=127) or (a==169 and b==254)
+        or (a==172 and b>=16 and b<=31) or (a==192 and (b==168 or b==0))
+        or (a==198 and (b==18 or b==19 or (b==51 and c==100)))
+        or (a==203 and b==0 and c==113) then return end
+    if tonumber(port)<1024 or tonumber(port)>65535 or tostring(tonumber(port))~=port then return end
     return "http://"..code.."/radio.mp3"
 end
 
@@ -56,7 +67,7 @@ local function send(kind,id,code,name)
 end
 
 local function leave()
-    if request then pcall(ExportFile,"ALARequest","stop") end
+    if request then pcall(ExportFile,"ALA3Request","stop") end
     if active then send("Leave",active.id,nil,active.name) end
     if pending then send("Leave",pending.id,nil,pending.name) end
     for name,item in pairs(subscribers) do send("Ended",item.id,nil,name) end
@@ -74,14 +85,23 @@ local function host()
     say("Starting radio. Keep AzerothRadio.exe open.")
 end
 
+local function trusted(name)
+    if not GetNumFriends or not GetFriendInfo then return false end
+    for i=1,GetNumFriends() do
+        local friend=GetFriendInfo(i)
+        if friend and string.lower(name)==string.lower(friend) then return true end
+    end
+    return false
+end
+
 local function updateHost(now)
     if now>=nextWrite then
         nextWrite=now+5
-        pcall(ExportFile,"ALARequest",request)
+        pcall(ExportFile,"ALA3Request",request)
     end
     if now<nextRead then return end
     nextRead=now+1
-    local ok,data=pcall(ImportFile,"ALAStation")
+    local ok,data=pcall(ImportFile,"ALA3Station")
     if not ok or type(data)~="string" then return end
     local _,_,id,code=string.find(data,"^(%d+) (%S+)")
     if id~=request then return end
@@ -90,9 +110,9 @@ local function updateHost(now)
     if station==code or not endpoint(code) then return end
     station=code
     if listening and listening~=endpoint(code) then play(endpoint(code)) end
-    say("Hosting as "..UnitName("player"))
+    say("Hosting for friends as "..UnitName("player"))
     for name,item in pairs(subscribers) do
-        if now<item.expires then send("Station",item.id,station,name)
+        if now<item.expires and trusted(name) then send("Station",item.id,station,name)
         else subscribers[name]=nil end
     end
 end
@@ -118,7 +138,10 @@ local function receive(msg,sender)
     if not id or string.len(id)>20 then return end
     local now=GetTime()
     if kind=="Request" and code=="" and request then
-        subscribers[sender]={id=id,expires=now+200}
+        if not trusted(sender) then return end
+        local previous=subscribers[sender]
+        if previous and now<previous.nextReply then return end
+        subscribers[sender]={id=id,expires=now+200,nextReply=now+2}
         if station then send("Station",id,station,sender) end
         return
     end
@@ -147,7 +170,7 @@ if original then
     ChatFrame_OnEvent=function(evt)
         local e=evt or event
         if (e=="CHAT_MSG_WHISPER" or e=="CHAT_MSG_WHISPER_INFORM") and type(arg1)=="string"
-            and (string.find(arg1,"^%[ALA2%] Request %d+$") or string.find(arg1,"^%[ALA2%] Leave %d+$") or string.find(arg1,"^%[ALA2%] Ended %d+$") or string.find(arg1,"^%[ALA2%] Station %d+ [a-z0-9%.%-]+:%d+/%x+$")) then return end
+            and (string.find(arg1,"^%[ALA3%] Request %d+$") or string.find(arg1,"^%[ALA3%] Leave %d+$") or string.find(arg1,"^%[ALA3%] Ended %d+$") or string.find(arg1,"^%[ALA3%] Station %d+ [a-z0-9%.%-]+:%d+/%x+$")) then return end
         return original(evt)
     end
 end
@@ -211,7 +234,7 @@ if Minimap then
     end
     local hint=panel:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
     hint:SetPoint("TOP",panel,"TOP",0,-76)
-    hint:SetText("Choose Host or Join")
+    hint:SetText("Host for friends or join a host")
     name:SetPoint("TOPLEFT",panel,"TOPLEFT",24,-95)
     name:SetWidth(230)
     name:SetMaxLetters(128)
@@ -226,7 +249,7 @@ if Minimap then
     local function finish()
         name:ClearFocus()
         name:Hide()
-        hint:SetText("Choose Host or Join")
+        hint:SetText("Host for friends or join a host")
     end
     name:SetScript("OnEscapePressed",finish)
     name:SetScript("OnEnterPressed",function()

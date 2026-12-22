@@ -65,7 +65,7 @@ class Station : Form {
             }
             if(folder==null)return;
         }
-        string file=Path.Combine(folder,"ALARequest.txt");
+        string file=Path.Combine(folder,"ALA3Request.txt");
         string command="";
         try {
             if(File.Exists(file) && (DateTime.UtcNow-File.GetLastWriteTimeUtc(file)).TotalSeconds<30)
@@ -121,7 +121,7 @@ class Station : Form {
     void Publish(string value) {
         if(request==null || value==published)return;
         try {
-            File.WriteAllText(Path.Combine(folder,"ALAStation.txt"),request+" "+value,Encoding.ASCII);
+            File.WriteAllText(Path.Combine(folder,"ALA3Station.txt"),request+" "+value,Encoding.ASCII);
             published=value;
         } catch(IOException) {}
     }
