@@ -9,7 +9,7 @@ Extract the ZIP. Copy AzerothListenAlong into Interface/AddOns and restart OctoW
 
 ## Host
 
-1. Add your listeners to your character's in-game Friends list. Start OctoWoW through OctoLauncher with SuperWoW enabled. Play a song in Spotify desktop.
+1. Add your listeners to your character's in-game Friends list. Start OctoWoW with SuperWoW enabled. Play a song in Spotify desktop.
 2. Run AzerothRadio.exe from the extracted Windows package. Leave it open. It waits for the addon.
 3. Click Host in WoW. Once the chat shows Hosting, tell friends your character name.
 4. Click Leave to end the session. Stop in the companion also ends capture.
@@ -26,9 +26,8 @@ Upload bandwidth grows with each listener. Each connection carries around 160 kb
 
 Only characters on the host's Friends list receive the stream address from the addon. Players receive the relay server IP, port and a session key. The generated hostname stays out of addon messages. Pinggy can see the host connection and the audio. The local radio server binds only to loopback. Pinggy forwards requests to this server through the tunnel.
 
-Playback uses plain HTTP. Each listener gets a separate, single-use ticket valid for 25 seconds. Keep the link private. Someone who obtains it before you connect could use it first. Each new relay gets fresh tickets. Removing a friend revokes their connection on the next access update. Click Leave and Join again if your connection drops separately from the relay. Earlier versions may have exposed your IP in chat logs. Update both the addon and companion. Share audio you have permission to broadcast.
+Each listener gets a separate, single-use ticket valid for 25 seconds. Each new relay gets fresh tickets. Removing a friend revokes their connection on the next access update. Click Leave and Join again if your connection drops separately from the relay. Update both the addon and companion. Share audio you have permission to broadcast.
 
-Keep the companion open only when hosting. It trusts local WoW addons and files in the game's Imports directory. A local program or addon with write access could issue a start command. Stop capture in the companion and exit it after use. The companion stops after loss of the game's heartbeat for about 12 seconds. The host can serve up to 15 friends plus a local preview.
 
 ## Commands
 
