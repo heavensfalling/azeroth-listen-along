@@ -1,11 +1,13 @@
-# Azeroth Listen Along 2.1.0
+# Azeroth Listen Along 2.1.1
 
 Host or join a live radio session in OctoWoW by character name. Players can listen outside a party.
 
-- [Listener download](https://github.com/heavensfalling/azeroth-listen-along/releases/download/v2.1.0/AzerothListenAlong-2.1.0.zip) includes the addon.
-- [Host download](https://github.com/heavensfalling/azeroth-listen-along/releases/download/v2.1.0/AzerothRadio-2.1.0.zip) includes the addon and Windows companion.
+- [Listener download](https://github.com/heavensfalling/azeroth-listen-along/releases/download/v2.1.1/AzerothListenAlong-2.1.1.zip) includes the addon.
+- [Host download](https://github.com/heavensfalling/azeroth-listen-along/releases/download/v2.1.1/AzerothRadio-2.1.1.zip) includes the addon and Windows companion.
 
-Extract the ZIP. Copy AzerothListenAlong into Interface/AddOns and restart OctoWoW. Both players need version 2.1.0. Close older companions, replace the addon folder and restart WoW. Use the new companion for hosting. Click the horn on the minimap or type /aradio.
+Extract the ZIP. Copy AzerothListenAlong into Interface/AddOns and restart OctoWoW. Both players need version 2.1.1. Click the horn on the minimap or type /aradio.
+
+Update the addon on both sides to stop periodic chat messages. The 2.1.0 Windows companion remains compatible. Join, Leave and relay changes still use private messages that some chat addons may display.
 
 ## Host
 

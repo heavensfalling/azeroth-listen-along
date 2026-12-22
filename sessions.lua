@@ -3,7 +3,7 @@ local function client(name)
     local env = setmetatable({SlashCmdList={},music="0",volume="0.2",OctoRadioSettings={radioVolume=0.65}}, {__index=_G})
     local event
     env.GetNumFriends=function() return 2 end
-    env.GetFriendInfo=function(i) return ({"Bravo","Charlie"})[i] end
+    env.GetFriendInfo=function(i) return ({"Bravo","Charlie"})[i],1,"Rogue","City",true end
     env.ExportFile=function(file,data) assert(file=="ALA4Request") env.request=data end
     env.ImportFile=function(file) assert(file=="ALA4Station") return env.reply end
     env.CreateFrame=function() return {RegisterEvent=function() end,SetScript=function(_,script,cb) if script=="OnEvent" then event=cb else env.tick=cb end end} end
@@ -23,6 +23,18 @@ local function client(name)
     local chunk=assert(loadfile("Radio.lua"))
     env.string.gfind=string.gmatch or string.gfind
     setfenv(chunk,env)()
+    local displayed=0
+    env.ChatFrame_OnEvent=function() displayed=displayed+1 end
+    env.event="PLAYER_LOGIN"
+    event()
+    env.arg1="[ALA4] Request 123"
+    env.ChatFrame_OnEvent("CHAT_MSG_WHISPER")
+    env.arg1="[ALA4] Station 123 172.232.203.221:5020/"..string.rep("a",32)
+    env.ChatFrame_OnEvent("CHAT_MSG_WHISPER_INFORM")
+    assert(displayed==0)
+    env.arg1="normal whisper"
+    env.ChatFrame_OnEvent("CHAT_MSG_WHISPER")
+    assert(displayed==1)
     env.cmd=env.SlashCmdList.AZLIVE
     env.receive=function(packet)
         env.event,env.arg1,env.arg2="CHAT_MSG_WHISPER",packet[1],packet[2]
@@ -69,6 +81,16 @@ assert(not b.playing and not c.playing)
 update(validOffer())
 assert(b.playing=="http://"..address.."/"..alpha.."/radio.mp3")
 assert(c.playing=="http://"..address.."/"..beta.."/radio.mp3")
+-- Simulate two hours of stable playback. Every tick must be silent.
+for i=1,7200 do
+    clock=clock+1
+    a.tick()
+    b.tick()
+    c.tick()
+    assert(not queue[1], "unexpected whisper at second "..i)
+    assert(b.playing and c.playing)
+end
+print("PASS: two listeners, two hours, zero periodic whispers")
 local prior=b.playing
 update("waiting")
 address="172.232.203.222:5020"
