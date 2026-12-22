@@ -33,7 +33,7 @@ sealed class Relay : IDisposable {
         lock (this) {
             if (stopped) return;
             tunnel = new Process();
-            tunnel.StartInfo = Command("ssh","-F none -T -p 443 -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=pinggy_hosts -o IdentityAgent=none -o IdentitiesOnly=yes -i relaykey -o ConnectTimeout=10 -o ExitOnForwardFailure=yes -o ServerAliveInterval=20 -R0:127.0.0.1:" + port + " tcp@free.pinggy.io");
+            tunnel.StartInfo = Command("ssh","-4 -v -F none -T -p 443 -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=pinggy_hosts -o IdentityAgent=none -o IdentitiesOnly=yes -i relaykey -o ConnectTimeout=10 -o ExitOnForwardFailure=yes -o ServerAliveInterval=20 -R0:127.0.0.1:" + port + " tcp@free.pinggy.io");
             tunnel.OutputDataReceived += Read;
             tunnel.ErrorDataReceived += Read;
             tunnel.EnableRaisingEvents = true;
@@ -46,12 +46,31 @@ sealed class Relay : IDisposable {
             throw new Exception("Pinggy connection failed. Check internet and retry Host.");
     }
 
+    // Only the SSH server address may leave the companion. Pinggy's generated
+    // hostname can contain the customer's address. Never store or publish it.
+    string serverIPv4;
+    int publicPort;
+    readonly object addressLock = new object();
+
     void Read(object sender, DataReceivedEventArgs line) {
         if (line.Data == null) return;
-        var match = Regex.Match(line.Data, @"tcp://([a-z0-9-]+\.run\.pinggy-free\.link:[0-9]{1,5})\b");
-        if (match.Success) {
-            Address = match.Groups[1].Value;
-            ready.Set();
+        var peer = Regex.Match(line.Data,
+            @"^debug1: Connecting to free\.pinggy\.io \[([0-9.]+)\] port 443\.");
+        var port = Regex.Match(line.Data,
+            @"tcp://[a-z0-9-]+\.run\.pinggy-free\.link:([0-9]{1,5})\b");
+        lock (addressLock) {
+            if (Address != null) return;
+            System.Net.IPAddress ip;
+            if (peer.Success && System.Net.IPAddress.TryParse(peer.Groups[1].Value, out ip)
+                && ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+                && !System.Net.IPAddress.IsLoopback(ip))
+                serverIPv4 = ip.ToString();
+            if (port.Success)
+                publicPort = int.Parse(port.Groups[1].Value);
+            if (serverIPv4 != null && publicPort >= 1024 && publicPort <= 65535) {
+                Address = serverIPv4 + ":" + publicPort;
+                ready.Set();
+            }
         }
     }
 

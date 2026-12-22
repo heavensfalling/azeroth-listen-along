@@ -2,8 +2,10 @@ local clock, queue = 100, {}
 local function client(name)
     local env = setmetatable({SlashCmdList={},music="0",volume="0.2",OctoRadioSettings={radioVolume=0.65}}, {__index=_G})
     local event
-    env.ExportFile=function(file,data) assert(file=="ALARequest") env.request=data end
-    env.ImportFile=function(file) assert(file=="ALAStation") return env.reply end
+    env.GetNumFriends=function() return 2 end
+    env.GetFriendInfo=function(i) return ({"Bravo","Charlie"})[i] end
+    env.ExportFile=function(file,data) assert(file=="ALA3Request") env.request=data end
+    env.ImportFile=function(file) assert(file=="ALA3Station") return env.reply end
     env.CreateFrame=function() return {RegisterEvent=function() end,SetScript=function(_,script,cb) if script=="OnEvent" then event=cb else env.tick=cb end end} end
     env.DEFAULT_CHAT_FRAME={AddMessage=function() end}
     env.GetTime=function() return clock end
@@ -14,6 +16,7 @@ local function client(name)
     env.PlayMusic=function(url) env.playing=url end
     env.StopMusic=function() env.playing=nil end
     env.SendChatMessage=function(msg,kind,_,to)
+        assert(not string.find(msg,"pinggy") and not string.find(msg,"203.0.113.42",1,true))
         assert(kind=="WHISPER" and string.len(msg)<256)
         table.insert(queue,{msg,name,to})
     end
@@ -45,9 +48,18 @@ local function update(code)
     route()
 end
 local key=string.rep("a",32)
-local first="old.run.pinggy-free.link:5010/"..key
-local second="new.run.pinggy-free.link:5020/"..key
+local first="172.232.203.221:5010/"..key
+local second="172.232.203.222:5020/"..key
+update("secret-203-0-113-42.run.pinggy-free.link:5010/"..key)
+a.receive({"[ALA3] Request 111","Charlie"})
+assert(not queue[1])
+update("127.0.0.1:5010/"..key)
+assert(not queue[1])
+a.receive({"[ALA3] Leave 111","Charlie"})
 update(first)
+a.receive({"[ALA3] Request 123","Stranger"})
+a.receive({"[ALA2] Request 123","Bravo"})
+assert(not queue[1])
 b.cmd("join Alpha")
 c.cmd("join Alpha")
 route()
