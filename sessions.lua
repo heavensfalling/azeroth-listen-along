@@ -4,8 +4,8 @@ local function client(name)
     local event
     env.GetNumFriends=function() return 2 end
     env.GetFriendInfo=function(i) return ({"Bravo","Charlie"})[i] end
-    env.ExportFile=function(file,data) assert(file=="ALA3Request") env.request=data end
-    env.ImportFile=function(file) assert(file=="ALA3Station") return env.reply end
+    env.ExportFile=function(file,data) assert(file=="ALA4Request") env.request=data end
+    env.ImportFile=function(file) assert(file=="ALA4Station") return env.reply end
     env.CreateFrame=function() return {RegisterEvent=function() end,SetScript=function(_,script,cb) if script=="OnEvent" then event=cb else env.tick=cb end end} end
     env.DEFAULT_CHAT_FRAME={AddMessage=function() end}
     env.GetTime=function() return clock end
@@ -41,38 +41,50 @@ end
 a.cmd("host")
 a.tick()
 assert(a.request)
-local function update(code)
-    a.reply=a.request.." "..code
+local id=a.request
+local function update(value)
+    a.reply=id.." "..value
     clock=clock+2
     a.tick()
     route()
 end
-local key=string.rep("a",32)
-local first="172.232.203.221:5010/"..key
-local second="172.232.203.222:5020/"..key
-update("secret-203-0-113-42.run.pinggy-free.link:5010/"..key)
-a.receive({"[ALA3] Request 111","Charlie"})
-assert(not queue[1])
-update("127.0.0.1:5010/"..key)
-assert(not queue[1])
-a.receive({"[ALA3] Leave 111","Charlie"})
-update(first)
-a.receive({"[ALA3] Request 123","Stranger"})
-a.receive({"[ALA2] Request 123","Bravo"})
+local address="172.232.203.221:5010"
+local alpha=string.rep("a",32)
+local beta=string.rep("b",32)
+local function validOffer()
+    return address.." 2="..alpha.." 3="..beta
+end
+update(address)
+a.receive({"[ALA4] Request 123","Stranger"})
+a.receive({"[ALA3] Request 123","Bravo"})
 assert(not queue[1])
 b.cmd("join Alpha")
 c.cmd("join Alpha")
 route()
-assert(b.playing=="http://"..first.."/radio.mp3" and b.playing==c.playing)
+a.tick()
+assert(string.find(a.request," 2") and string.find(a.request," 3"))
+update("secret-203-0-113-42.run.pinggy-free.link:5010 2="..alpha)
+update("127.0.0.1:5010 2="..alpha)
+assert(not b.playing and not c.playing)
+update(validOffer())
+assert(b.playing=="http://"..address.."/"..alpha.."/radio.mp3")
+assert(c.playing=="http://"..address.."/"..beta.."/radio.mp3")
+local prior=b.playing
 update("waiting")
-update(second)
-assert(b.playing=="http://"..second.."/radio.mp3" and b.playing==c.playing)
+address="172.232.203.222:5020"
+alpha=string.rep("c",32)
+beta=string.rep("d",32)
+update(validOffer())
+assert(b.playing~=prior and b.playing~=c.playing and c.playing)
+a.GetNumFriends=function() return 1 end
+clock=clock+5
+a.tick()
+route()
+assert(not c.playing and not string.find(a.request," 3") and b.playing)
 b.cmd("leave")
 route()
-update(first)
-assert(not b.playing and c.playing=="http://"..first.."/radio.mp3")
-assert(b.volume=="0.2")
+a.tick()
+assert(not b.playing and a.request==id and b.volume=="0.2")
 a.cmd("leave")
-route()
-assert(a.request=="stop" and not c.playing and c.volume=="0.2")
-print("PASS Host, two subscribers, automatic relay change, Leave, shutdown, volume")
+assert(a.request=="stop")
+print("PASS: friends only, separate tickets, renewal, invalid endpoints, friend removal, leave")
