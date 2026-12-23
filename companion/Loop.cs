@@ -86,7 +86,7 @@ class Encoder : IDisposable {
  IntPtr p=lame_init();
  public byte[] buf=new byte[70000];
  public Encoder(){
-  if(p==IntPtr.Zero||lame_set_brate(p,160)<0||lame_set_disable_reservoir(p,1)<0||lame_init_params(p)<0)throw new Exception("Encoder initialization failed.");
+  if(p==IntPtr.Zero||lame_set_brate(p,128)<0||lame_set_disable_reservoir(p,1)<0||lame_init_params(p)<0)throw new Exception("Encoder initialization failed.");
  }
  public int Encode(short[] data,int n){
   int size=lame_encode_buffer_interleaved(p,data,n,buf,buf.Length);

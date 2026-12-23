@@ -16,10 +16,9 @@ class Station : Form {
     readonly DateTime launched = DateTime.UtcNow;
     Process gameProcess;
     string[] access = new string[0];
-    DateTime heartbeat, retry;
+    DateTime heartbeat;
     StreamServer server;
-    Relay relay;
-    bool opening;
+
 
     Station() {
         Text="Azeroth Listen Along";
@@ -75,7 +74,7 @@ class Station : Form {
             folder = null;
             return;
         }
-        string file = Path.Combine(folder, "ALA4Request.txt");
+        string file = Path.Combine(folder, "ALA6Request.txt");
         string command = "";
         DateTime written = DateTime.MinValue;
         try {
@@ -100,7 +99,7 @@ class Station : Form {
                     server = new StreamServer();
                     server.Start();
                     stop.Enabled = true;
-                    retry = DateTime.MinValue;
+
                 }
                 heartbeat = written;
                 access = new string[parts.Length - 1];
@@ -110,44 +109,17 @@ class Station : Form {
         if(server==null)return;
         if((DateTime.UtcNow-heartbeat).TotalSeconds>12) {EndStation("Game disconnected.");return;}
         if(server.Error!=null) {EndStation(server.Error);return;}
-        if(opening)return;
-        if(relay!=null && relay.Online) {
-            Publish(server.UpdateAccess(relay.Address,access));
-            status.Text="Live via Pinggy. Relay reconnects automatically.\r\n"+server.Info;
-            return;
-        }
-        if(DateTime.UtcNow<retry)return;
-        Publish(server.UpdateAccess(null,new string[0]));
-        if(relay!=null)relay.Dispose();
-        Relay current=relay=new Relay();
-        int port=server.Port;
-        opening=true;
-        status.Text="Connecting to Pinggy...";
-        ThreadPool.QueueUserWorkItem(delegate(object state) {
-            string error=null;
-            try { current.Open(port); } catch(Exception ex){ error=ex.Message; }
-            try {
-                BeginInvoke(new Action(delegate {
-                    if(current!=relay)return;
-                    opening=false;
-                    if(error!=null) {
-                        current.Dispose();
-                        relay=null;
-                        status.Text=error+" Retrying in 10 seconds.";
-                        retry=DateTime.UtcNow.AddSeconds(10);
-                    }
-                }));
-            } catch(InvalidOperationException){current.Dispose();}
-        });
-    }
 
+        Publish(server.UpdateAccess(access));
+        status.Text="Outbound only via ppng.io. HTTP playback. "+server.Info;
+    }
     void Publish(string value) {
         if(request==null || value==published)return;
         try {
-            string file = Path.Combine(folder, "ALA4Station.txt");
+            string file = Path.Combine(folder, "ALA6Station.txt");
             if (File.Exists(file) && (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
                 throw new UnauthorizedAccessException("Unsafe status file.");
-            File.WriteAllText(file,request+" "+value,Encoding.ASCII);
+            File.WriteAllText(file,request+" "+value,new UTF8Encoding(false));
             published=value;
         } catch(IOException) {}
     }
@@ -156,163 +128,87 @@ class Station : Form {
             blocked=request;
             try { Publish("stopped"); } catch(UnauthorizedAccessException) {}
         }
-        try { if(server!=null)server.Close(); }
-        finally { if(relay!=null)relay.Dispose(); }
+
+        if(server!=null)server.Close();
         server=null;
-        relay=null;
-        opening=false;
         request=published=null;
         stop.Enabled=false;
         status.Text=message;
     }
     [STAThread] static void Main(){
         Application.EnableVisualStyles();
-        Application.Run(new Station());
+        if(MessageBox.Show("Preview. Outgoing uploads to ppng.io. Relay can hear the audio. HTTP listeners and room members can copy links. Enable hosting for this run?", "Azeroth Listen Along", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2)==DialogResult.Yes) Application.Run(new Station());
     }
 }
 
 class StreamServer {
-    readonly Queue<byte[]> history=new Queue<byte[]>();
 
-    readonly TcpListener listener;
-    readonly List<TcpClient> clients = new List<TcpClient>();
-    readonly Semaphore slots = new Semaphore(24,24);
     volatile bool closed;
-    public volatile string Info = "";
-    public volatile string Error;
-
-    sealed class Ticket {
-        public readonly string Token;
-        public readonly DateTime Deadline = DateTime.UtcNow.AddSeconds(25);
-        public TcpClient Owner;
-        public bool Used;
-        public Ticket() {
-            byte[] data = new byte[16];
-            using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
-                rng.GetBytes(data);
-            Token = BitConverter.ToString(data).Replace("-", "").ToLowerInvariant();
+    public volatile string Info="",Error;
+    readonly Dictionary<string,Upload> uploads=new Dictionary<string,Upload>();
+    public void Start(){new Thread(Broadcast){IsBackground=true}.Start();}
+    public void Close(){
+        closed=true;
+        lock(uploads){
+            foreach(var u in uploads.Values)u.Stop();
+            uploads.Clear();
         }
     }
-
-    readonly Dictionary<string, Ticket> tickets = new Dictionary<string, Ticket>();
-    string relayAddress;
-
-    // IDs are generated by the host addon and never come from the network.
-    public string UpdateAccess(string address, string[] ids) {
-        lock (clients) {
-            var wanted = new HashSet<string>(ids);
-            foreach (string id in new List<string>(tickets.Keys)) {
-                if (relayAddress == address && wanted.Contains(id)) continue;
-                Ticket old = tickets[id];
-                if (old.Owner != null) {
-                    if (clients.Remove(old.Owner)) slots.Release();
-                    old.Owner.Close();
-                }
-                tickets.Remove(id);
+    public string UpdateAccess(string[] ids){
+        lock(uploads){
+            var wanted=new HashSet<string>(ids);
+            var result=new StringBuilder("ppng.io");
+            foreach(string k in new List<string>(uploads.Keys)){
+                Upload u=uploads[k];
+                if(wanted.Contains(k)&&(!u.Done||DateTime.UtcNow<u.RetryAt))continue;
+                u.Stop();uploads.Remove(k);
             }
-            relayAddress = address;
-            if (address == null || closed) return "waiting";
-            var result = new StringBuilder(address);
-            foreach (string id in wanted) {
-                Ticket ticket;
-                if (!tickets.TryGetValue(id, out ticket)) {
-                    ticket = new Ticket();
-                    tickets.Add(id, ticket);
-                }
-                result.Append(" ").Append(id).Append("=").Append(ticket.Token);
+            int live=0;
+            foreach(string k in wanted){
+                if(closed)break;
+                Upload u;
+                if(!uploads.TryGetValue(k,out u))uploads.Add(k,u=new Upload());
+                if(!u.Ready)continue;
+                result.Append(" ").Append(k).Append("=").Append(u.Key);
+                if(u.Connected){result.Append("+");live++;}
             }
-            return result.ToString();
+            Info="Receiving "+live+" / "+wanted.Count;
+            return result.Append("~").Append(CurrentTrack()).ToString();
         }
     }
+    internal void Deliver(byte[] data){
+        lock(uploads)foreach(var u in uploads.Values)u.Offer(data);
+    }
+    volatile Process spotify;
+    DateTime nextTitle;
+    string track = "";
 
-    bool Claim(string token, TcpClient client) {
-        lock (clients) {
-            if (closed || token.Length != 32) return false;
-            foreach (Ticket ticket in tickets.Values) {
-                if (ticket.Used || DateTime.UtcNow >= ticket.Deadline || ticket.Token != token) continue;
-                ticket.Used = true;
-                ticket.Owner = client;
-                return true;
-            }
-            return false;
-        }
-    }
-
-    public StreamServer() {
-        listener = new TcpListener(IPAddress.Loopback,0);
-    }
-    public int Port {get{return ((IPEndPoint)listener.LocalEndpoint).Port;}}
-    public void Start() {
-        listener.Start(16);
-        new Thread(Accept) { IsBackground = true }.Start();
-        new Thread(Broadcast) { IsBackground = true }.Start();
-    }
-    public void Close() {
-        closed = true;
-        listener.Stop();
-        lock (clients) {
-            foreach (var client in clients) client.Close();
-            clients.Clear();
-            history.Clear();
-            tickets.Clear();
-        }
-    }
-    void Accept() {
-        try {
-            while (!closed) {
-                var socket = listener.AcceptTcpClient();
-                if (!slots.WaitOne(0)) { socket.Close(); continue; }
-                ThreadPool.QueueUserWorkItem(Connect, socket);
-            }
-        } catch (Exception ex) { if (!closed) Error = ex.Message; }
-    }
-    void Connect(object state) {
-        var client = (TcpClient)state;
-        bool joined = false;
-        try {
-            client.ReceiveTimeout = 4000;
-            client.SendTimeout = 120;
-            var stream = client.GetStream();
-            var header = new StringBuilder();
-            var timer = Stopwatch.StartNew();
-            byte[] buffer = new byte[4096];
-            while (header.Length < buffer.Length) {
-                int left = 4000 - (int)timer.ElapsedMilliseconds;
-                if (left <= 0) return;
-                client.ReceiveTimeout = left;
-                int count = stream.Read(buffer, 0, buffer.Length - header.Length);
-                if (count == 0) return;
-                header.Append(Encoding.ASCII.GetString(buffer, 0, count));
-                string request = header.ToString();
-                if (!request.EndsWith("\r\n\r\n", StringComparison.Ordinal)) continue;
-                var match = System.Text.RegularExpressions.Regex.Match(request,
-                    @"\AGET /([0-9a-f]{32})/radio\.mp3 HTTP/1\.[01]\r\n");
-                if (!match.Success || !Claim(match.Groups[1].Value, client)) return;
-                joined = SendInitialAudio(client, stream);
-                return;
-            }
-        } catch (IOException) {
-        } catch (SocketException) {
-        } catch (ObjectDisposedException) {
-        } finally { if (!joined) { client.Close(); slots.Release(); } }
+    internal static string CleanTrack(string text) {
+        if (String.IsNullOrWhiteSpace(text) || text.IndexOf(" - ", StringComparison.Ordinal) <= 0)
+            return "";
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"[\p{C}|~]+", " ").Trim();
+        while (Encoding.UTF8.GetByteCount(text) > 160)
+            text = text.Substring(0, text.Length - 1);
+        return text.Trim();
     }
 
-    bool SendInitialAudio(TcpClient client, NetworkStream stream) {
-        byte[] response = Encoding.ASCII.GetBytes("HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
-        stream.Write(response,0,response.Length);
-        lock (clients) {
-            if (closed || !client.Connected) return false;
-            using (var initial = new MemoryStream()) {
-                foreach (var block in history) initial.Write(block,0,block.Length);
-                if (initial.Length > 0) stream.Write(initial.GetBuffer(),0,(int)initial.Length);
-            }
-            clients.Add(client);
-            return true;
+    string CurrentTrack() {
+        Process source = spotify;
+        if (source != null && DateTime.UtcNow >= nextTitle) {
+            nextTitle = DateTime.UtcNow.AddSeconds(1);
+            try {
+                source.Refresh();
+                track = CleanTrack(source.MainWindowTitle);
+            } catch (InvalidOperationException) { track = ""; }
         }
+        return track;
     }
+
+
     void Capture(){
         Process source=Array.Find(Process.GetProcessesByName("Spotify"),p=>p.MainWindowHandle!=IntPtr.Zero);
         if(source==null)throw new Exception("Open Spotify desktop first.");
+        spotify = source;
         using(var encoder=new Encoder()){
             int peak=0,frames=0; double gain=1;
             new Loop().Run(source,()=>closed,delegate(short[] pcm,int n){
@@ -321,22 +217,106 @@ class StreamServer {
                 gain=Math.Min(target,gain*Math.Pow(2,n/22050.0));
                 for(int j=0;j<n*2;j++)pcm[j]=(short)(pcm[j]*gain);
                 int len=encoder.Encode(pcm,n);
-                lock(clients){
-                    if(len>0){
-                        var block=new byte[len];Array.Copy(encoder.buf,block,len);history.Enqueue(block);
-                        if(history.Count>55)history.Dequeue();
-                    }
-                    if(len>0)for(int i=clients.Count-1;i>=0;i--){
-                        try{clients[i].GetStream().Write(encoder.buf,0,len);}
-                        catch(Exception){clients[i].Close();clients.RemoveAt(i);slots.Release();}
-                    }
-                    frames+=n;
-                    if(frames>=11025){Info="Spotify | listeners "+clients.Count;frames=peak=0;}
+
+                if(len>0){
+                    var block=new byte[len];Array.Copy(encoder.buf,block,len);Deliver(block);
                 }
+                frames+=n;if(frames>=11025)frames=peak=0;
             });
         }
     }
     void Broadcast(){
         try { Capture(); } catch(Exception ex){ if(!closed) Error=ex.Message; }
+    }
+}
+
+// One outbound TLS upload per listener. No socket accepts connections.
+// A slow receiver cannot block capture or the other listeners.
+sealed class Upload {
+    readonly TcpClient socket=new TcpClient();
+    readonly Queue<byte[]> queue=new Queue<byte[]>();
+    readonly string key;
+    public volatile bool Ready,Connected,Done;
+    public DateTime RetryAt;
+    public string Key {get{return key;}}
+    volatile bool cancelled;
+    public Upload(){
+        byte[] random=new byte[16];
+        using(var rng=System.Security.Cryptography.RandomNumberGenerator.Create())rng.GetBytes(random);
+        key=BitConverter.ToString(random).Replace("-","").ToLowerInvariant();
+        new Thread(Run){IsBackground=true}.Start();
+    }
+    public void Stop(){
+        cancelled=true;
+        lock(queue){queue.Clear();Monitor.PulseAll(queue);}
+        socket.Close();
+    }
+    public void Offer(byte[] data){
+        if(!Connected||cancelled)return;
+        lock(queue){
+            if(queue.Count>=100)queue.Dequeue();
+            queue.Enqueue(data);
+            Monitor.Pulse(queue);
+        }
+    }
+    static void Write(Stream s,string text){
+        var b=Encoding.ASCII.GetBytes(text);
+        s.Write(b,0,b.Length);
+    }
+    void Run(){
+        try{
+            var ar=socket.BeginConnect("ppng.io",443,null,null);
+            using(ar.AsyncWaitHandle)if(!ar.AsyncWaitHandle.WaitOne(8000))return;
+            socket.EndConnect(ar);
+            socket.SendTimeout=5000;
+            socket.ReceiveTimeout=10000;
+            using(var tls=new System.Net.Security.SslStream(socket.GetStream(),false)){
+                tls.AuthenticateAsClient("ppng.io",null,System.Security.Authentication.SslProtocols.Tls12,true);
+                Write(tls,"POST /"+key+".mp3 HTTP/1.1\r\nHost: ppng.io\r\nContent-Type: audio/mpeg\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n");
+                var buf=new byte[2048];
+                string reply="";
+                var timer=Stopwatch.StartNew();
+                while(!cancelled&&reply.Length<8192&&timer.Elapsed.TotalSeconds<30){
+                    tls.ReadTimeout=Ready?24000:8000;
+                    int count=tls.Read(buf,0,buf.Length);
+                    if(count==0)return;
+                    reply+=Encoding.ASCII.GetString(buf,0,count);
+                    if(!reply.Contains("\r\n\r\n"))continue;
+                    if(!reply.StartsWith("HTTP/1.1 200 "))return;
+                    if(reply.Contains("Waiting for 1 receiver"))Ready=true;
+                    if(reply.Contains("Start sending to 1 receiver")){
+                        Ready=true;
+                        Connected=true;
+                        break;
+                    }
+                }
+                if(!Connected)return;
+                var batch=new MemoryStream();
+                while(!cancelled){
+                    byte[] data;
+                    lock(queue){
+                        if(queue.Count==0)Monitor.Wait(queue,4000);
+                        if(cancelled||queue.Count==0)return;
+                        data=queue.Dequeue();
+                    }
+                    batch.Write(data,0,data.Length);
+                    if(batch.Length<1500)continue;
+                    using(var frame=new MemoryStream()){
+                        Write(frame,batch.Length.ToString("x")+"\r\n");
+                        batch.WriteTo(frame);
+                        Write(frame,"\r\n");
+                        tls.Write(frame.GetBuffer(),0,(int)frame.Length);
+                    }
+                    batch.SetLength(0);
+                }
+            }
+        } catch(Exception){ /* A later update retries with a new key. */ }
+        finally{
+            Connected=false;
+            Ready=false;
+            socket.Close();
+            RetryAt=DateTime.UtcNow.AddSeconds(6);
+            Done=true;
+        }
     }
 }
